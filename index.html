@@ -1,0 +1,228 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стамбул — карта локацій</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    --ink:#0B2430;--deep:#123244;--tile:#1C6E8C;--iznik:#2FA3A8;
+    --brass:#C8862F;--coral:#B8453C;--paper:#F3EDE1;--paper2:#E9E0CE;
+    --line:rgba(11,36,48,.14);
+    --sans:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.5}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 18px 60px}
+
+  header.hero{background:radial-gradient(120% 90% at 100% 0%,rgba(47,163,168,.35),transparent 60%),
+    linear-gradient(160deg,var(--deep),var(--ink));color:var(--paper);padding:34px 0 30px;
+    margin-bottom:22px;border-bottom:3px solid var(--brass)}
+  .hero .wrap{padding-bottom:0}
+  .eyebrow{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--brass);font-weight:700}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(30px,5.4vw,50px);margin:.28em 0 .18em;line-height:1.05}
+  .hero p{margin:0;max-width:64ch;color:rgba(243,237,225,.82);font-size:15px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .meta span{border:1px solid rgba(243,237,225,.28);border-radius:999px;padding:5px 12px;font-size:12.5px}
+
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+  .chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;
+    padding:7px 14px;font-size:13.5px;cursor:pointer;font-family:inherit;transition:.15s}
+  .chip:hover{border-color:var(--tile)}
+  .chip[aria-pressed="true"]{background:var(--deep);color:var(--paper);border-color:var(--deep)}
+  .chip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+  .count{font-size:13px;color:rgba(11,36,48,.6);margin-left:auto}
+
+  #map{height:440px;border-radius:14px;border:1px solid var(--line);background:var(--paper2);margin-bottom:8px;z-index:0}
+  .maphint{font-size:12.5px;color:rgba(11,36,48,.6);margin:0 0 30px}
+
+  .conthead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:38px 0 4px;
+    border-top:2px solid var(--ink);padding-top:12px}
+  .conthead h2{font-family:var(--serif);font-size:29px;margin:0;font-weight:600}
+  .conthead span{font-size:13px;color:rgba(11,36,48,.6)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .ph{height:158px;background:var(--paper2);position:relative;overflow:hidden}
+  .ph img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1;transition:opacity .3s}
+  .fallback{font-family:var(--serif);font-size:15px;color:rgba(11,36,48,.45);
+    background:linear-gradient(135deg,var(--paper2),#DAcfB8);
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:0 18px}
+  .km{position:absolute;left:0;bottom:0;background:var(--ink);color:var(--paper);
+    font-size:12px;padding:4px 10px;border-radius:0 8px 0 0;letter-spacing:.03em;z-index:3}
+  .body{padding:14px 16px;border-left:4px solid var(--tile);flex:1}
+  .card.f .body{border-left-color:var(--coral)}
+  .card.g .body{border-left-color:var(--iznik)}
+  .card.e .body{border-left-color:var(--brass)}
+  h3{font-family:var(--serif);font-size:19px;margin:0 0 2px}
+  .tr{font-size:12.5px;color:rgba(11,36,48,.55);margin:0 0 10px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .tag{font-size:11.5px;padding:3px 9px;border-radius:6px;background:var(--paper2)}
+  .tag.free{background:#DFF0E4;color:#1D6B3A;font-weight:600}
+  .tag.paid{background:#FBE6DF;color:#9A3B2F;font-weight:600}
+  .tag.maybe{background:#FBF0D6;color:#8A6417;font-weight:600}
+  .card.maybe{border-style:dashed;border-color:var(--brass)}
+  .tag.show{background:#F5DFDB;color:#8E332A}
+  p.d{margin:0 0 10px;font-size:14px}
+  .rows{font-size:13px;color:rgba(11,36,48,.78)}
+  .rows div{display:flex;gap:8px;padding:3px 0;border-top:1px dotted var(--line)}
+  .rows b{flex:0 0 84px;font-weight:600;color:rgba(11,36,48,.5);font-size:12px;
+    text-transform:uppercase;letter-spacing:.06em;padding-top:1px}
+  .rows a{color:var(--tile)}
+
+  section.notes{margin-top:48px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+  section.notes h2{font-family:var(--serif);font-size:24px;margin:0 0 4px}
+  section.notes h4{margin:22px 0 6px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+  section.notes ul{margin:0;padding-left:20px;font-size:14.5px}
+  section.notes li{margin:6px 0}
+  .plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:10px}
+  .plan div{background:var(--paper);border-radius:10px;padding:14px 16px;font-size:14px}
+  .plan h5{margin:0 0 6px;font-family:var(--serif);font-size:17px;font-weight:600}
+  footer{margin-top:30px;font-size:12.5px;color:rgba(11,36,48,.55)}
+  @media (max-width:640px){#map{height:330px}.rows b{flex:0 0 70px}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">NCC 26 · 8–10 вересня 2026</div>
+    <h1>Стамбул у радіусі 10 км</h1>
+    <p>Скорочений список: без Kara Sevda, без Белградського лісу, без усього за межами міста й далі 10 км від Султанахмету. Європа й Азія розділені, всередині — за зростанням відстані від центру.</p>
+    <div class="meta"><span>🟦 Класика</span><span>🟥 Локації зйомок</span><span>🟩 Безкоштовне</span><span>🟨 Їжа й ритуали</span></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="controls" id="controls">
+    <button class="chip" data-f="all" aria-pressed="true">Усе</button>
+    <button class="chip" data-f="classic" aria-pressed="false">Класика</button>
+    <button class="chip" data-f="film" aria-pressed="false">Зйомки</button>
+    <button class="chip" data-f="gem" aria-pressed="false">Безкоштовне</button>
+    <button class="chip" data-f="eat" aria-pressed="false">Їжа</button>
+    <button class="chip" data-p="free" aria-pressed="false">Тільки безкоштовне</button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div id="map"></div>
+  <p class="maphint">Клік по маркеру — коротка картка. Фото додаються у файлі <code>data.js</code> — покладіть картинку в папку <code>images/</code> і впишіть її назву навпроти локації.</p>
+
+  <div class="conthead"><h2>Європейський берег</h2><span id="euCount"></span></div>
+  <div class="grid" id="gridEU"></div>
+
+  <div class="conthead"><h2>Азійський берег</h2><span id="asCount"></span></div>
+  <div class="grid" id="gridAS"></div>
+
+  <section class="notes">
+    <h2>Від мене — коротко і по суті</h2>
+
+    <h4>Гроші й квитки</h4>
+    <ul>
+      <li><b>Museum Pass не беріть.</b> €105–120 за 5 днів, і при цьому він не покриває ні Айя-Софію, ні Цистерну, ні Долмабахче. За три дні ви його не відіб'єте.</li>
+      <li>Квитки — <b>у касах на місці</b>. Айя-Софія і Топкапи офіційно онлайн не продаються, усе інше в гуглі це посередники з націнкою.</li>
+      <li><b>İstanbulkart</b> — перше, що купуєте в аеропорту. Поїздка ~€0,7–1, нею ж оплачуються пороми й фунікулери.</li>
+      <li>Закриття: <b>Топкапи — вівторок, Долмабахче — понеділок, Гранд-базар — неділя</b>. У п'ятницю до ~14:30 мечеті закриті через намаз.</li>
+    </ul>
+
+    <h4>Три реалістичні вікна між сесіями</h4>
+    <div class="plan">
+      <div><h5>Пів дня (5 год)</h5>Айя-Софія → Блакитна мечеть → музей Ібрагім-паші → Цистерна. Усе в радіусі 600 м, жодного транспорту.</div>
+      <div><h5>Ранок у Балаті (3 год)</h5>Локації «Doğduğun Ev Kaderindir» на трьох вулицях → кава → Хора → мечеть Міхрімах. До 11:00 там порожньо.</div>
+      <div><h5>Вечір (3 год)</h5>Сулейманіє й гробниця Роксолани на заході сонця → пором до Кадикьою → вечеря з мезе.</div>
+    </div>
+
+    <h4>Дрібниці, які рятують</h4>
+    <ul>
+      <li>У мечеті: хустка на голову, прикриті плечі й коліна. На вході видають безкоштовно, але свій шарф зручніше.</li>
+      <li>Галатську вежу лишила в списку, але за €30 вона того не варта — черга на годину. Той самий вид із тераси кафе поруч за ціною чаю.</li>
+      <li>Таксі тільки через BiTaksi/Uber. Вечірні затори на мосту вбивають годину — пором швидший і красивіший.</li>
+      <li>Тримайте 500–1000 TL готівкою на чай, симіт і дрібні кав'ярні.</li>
+    </ul>
+  </section>
+
+  <footer>Відстані — від Султанахмету (історичний центр), по прямій. Ціни станом на 2026 рік; через інфляцію змінюються швидко, перевіряйте на місці.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script>
+const SHOWNAME={ek:"Erkenci Kuş",dek:"Doğduğun Ev Kaderindir",my:"Muhteşem Yüzyıl"};
+const COLORS={classic:'#1C6E8C',film:'#B8453C',gem:'#2FA3A8',eat:'#C8862F'};
+const CLS={classic:'',film:'f',gem:'g',eat:'e'};
+const state={cat:'all',freeOnly:false};
+let map=null,layer=null,markers=[];
+
+function match(p){
+  if(state.cat!=='all'&&p.c!==state.cat)return false;
+  if(state.freeOnly&&!p.free)return false;
+  return true;
+}
+
+function cardHTML(p){
+  return `<article class="card ${CLS[p.c]}${p.maybe?' maybe':''}">
+    <div class="ph">
+      <div class="fallback">${p.tr}</div>
+      <img data-w="${encodeURIComponent(p.n)}" alt="${p.n}" style="opacity:0">
+      <span class="km">${p.d.toFixed(1).replace('.',',')} км</span>
+    </div>
+    <div class="body">
+      <h3>${p.n}</h3>
+      <p class="tr">${p.tr}</p>
+      <div class="tags">
+        <span class="tag ${p.free?'free':'paid'}">${p.free?'Безкоштовно':'Платно'}</span>
+        ${p.maybe?`<span class="tag maybe">❓ Під питанням</span>`:''}
+        ${p.show?`<span class="tag show">🎬 ${SHOWNAME[p.show]}</span>`:''}
+      </div>
+      <p class="d">${p.desc}</p>
+      <div class="rows">
+        <div><b>Ціна</b><span>${p.price}</span></div>
+        ${Object.entries(p.info).map(([k,v])=>`<div><b>${k}</b><span>${v}</span></div>`).join('')}
+        <div><b>Карта</b><span><a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">Google Maps ↗</a></span></div>
+      </div>
+    </div></article>`;
+}
+
+function loadImages(root){
+  root.querySelectorAll('img[data-w]').forEach(img=>{
+    const src=PHOTOS[decodeURIComponent(img.dataset.w)];
+    if(!src)return;
+    img.onload=()=>{img.style.opacity=1;};
+    img.onerror=()=>{img.remove();};
+    img.src=src;
+  });
+}
+
+function render(){
+  const list=P.filter(match).sort((a,b)=>a.d-b.d);
+  const eu=list.filter(p=>p.side==='eu'), as=list.filter(p=>p.side==='asia');
+  const gE=document.getElementById('gridEU'), gA=document.getElementById('gridAS');
+  gE.innerHTML=eu.map(cardHTML).join('');
+  gA.innerHTML=as.map(cardHTML).join('');
+  const span=a=>a.length?a[0].d.toFixed(1).replace('.',',')+'–'+a[a.length-1].d.toFixed(1).replace('.',',')+' км від центру':'нічого не підходить під фільтр';
+  document.getElementById('euCount').textContent=eu.length+' локацій · '+span(eu);
+  document.getElementById('asCount').textContent=as.length+' локацій · '+span(as);
+  document.getElementById('count').textContent=list.length+' з '+P.length;
+  loadImages(gE);loadImages(gA);
+  if(layer){layer.clearLayers();markers.filter(m=>match(m.p)).forEach(m=>layer.addLayer(m.mk));}
+}
+
+document.getElementById('controls').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  if(b.dataset.f){state.cat=b.dataset.f;
+    document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));}
+  if(b.dataset.p){state.freeOnly=!state.freeOnly;b.setAttribute('aria-pressed',state.freeOnly);}
+  render();
+});
+
+try{
+  map=L.map('map',{scrollWheelZoom:false}).setView([41.022,28.985],12.4);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  layer=L.layerGroup().addTo(map);
+  markers=P.map(p=>{
+    const mk=L.circleMarker([p.lat,p.lng],{radius:8,color:'#fff',weight:2,fillColor:COLORS[p.c],fillOpacity:1});
+    mk.bindPopup(`<b style="font-size:14px">${p.n}</b><br><span style="color:#666">${p.tr}</span><br><br>${p.price}<br><span style="color:#666">${p.d} км · ${p.side==='asia'?'Азія':'Європа'}</span>`);
+    return {p,mk};
+  });
+  L.marker([41.0082,28.9784]).addTo(map).bindPopup('<b>Султанахмет</b><br>точка відліку відстаней');
+}catch(err){document.getElementById('map').style.display='none';}
+render();
+</script>
